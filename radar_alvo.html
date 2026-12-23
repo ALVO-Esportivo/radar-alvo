@@ -1,0 +1,877 @@
+<!-- ... existing code ... -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Radar ALVO — Planejamento 2027–2036</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+            }
+          }
+        }
+      };
+    </script>
+    <style>
+      /* Tema escuro padrão: preto profundo com detalhes em vermelho ALVO */
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        background-color: #050507;
+        color: #f4f4f5;
+      }
+      /* Scrollbar discreta */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #0b0b0e;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #3f1519;
+        border-radius: 9999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #dc2626;
+      }
+      /* Sliders customizados em vermelho */
+      input[type='range'].radar-slider {
+        accent-color: #ef4444;
+      }
+    </style>
+  </head>
+  <body class="dark min-h-screen bg-[#050507] text-zinc-100 antialiased selection:bg-red-600/35 selection:text-red-100">
+    <div id="app" class="min-h-screen flex flex-col">
+      <!-- Topbar -->
+      <header class="sticky top-0 z-30 backdrop-blur-md bg-black/85 border-b border-red-950/70">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="h-10 w-10 rounded-xl bg-red-600 flex items-center justify-center text-white font-bold shadow-sm shadow-red-600/40 shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <circle cx="12" cy="12" r="8" />
+                <circle cx="12" cy="12" r="3" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-lg sm:text-xl font-bold tracking-tight truncate text-white">Radar ALVO</h1>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-600/20 text-red-400 border border-red-500/40">
+                  ALVO • 2027–2036
+                </span>
+              </div>
+              <p class="text-xs text-zinc-400 truncate">
+                Base • Tração • Alavancas — salvo localmente no navegador
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btn-sync-modal" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-red-950/40 hover:bg-red-900/60 text-red-200 border border-red-700/60 transition">
+              Sync nuvem
+            </button>
+            <button id="btn-export" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-zinc-950 hover:bg-red-950/50 text-zinc-200 border border-zinc-800 hover:border-red-500/50 transition">
+              Exportar JSON
+            </button>
+            <label class="px-3 py-2 rounded-xl text-xs font-medium bg-zinc-950 hover:bg-red-950/50 text-zinc-200 border border-zinc-800 hover:border-red-500/50 transition cursor-pointer">
+              Importar JSON
+              <input id="input-import" type="file" accept="application/json" class="hidden" />
+            </label>
+            <button id="btn-reset" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-red-950/40 hover:bg-red-900/60 text-red-300 border border-red-800/60 transition">
+              Resetar padrão
+            </button>
+            <button id="btn-theme" type="button" aria-label="Alternar tema" class="px-3 py-2 rounded-xl text-xs font-medium bg-zinc-950 hover:bg-red-950/50 text-zinc-200 border border-zinc-800 hover:border-red-500/50 transition">
+              Preto/Vermelho
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Toast / Feedback (substitui alert/confirm) -->
+      <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+      <!-- Conteúdo Principal -->
+      <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <!-- Faixa de KPIs -->
+        <section id="kpi-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"></section>
+
+        <!-- Navegação por Abas -->
+        <nav aria-label="Seções do planejamento" class="flex items-center gap-2 overflow-x-auto pb-1">
+          <button data-tab="overview" class="tab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold transition">1. Visão Geral (2027)</button>
+          <button data-tab="quarters" class="tab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold transition">2. Trimestres &amp; Revisão</button>
+          <button data-tab="budget" class="tab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold transition">3. Caixa &amp; Gatilhos</button>
+          <button data-tab="horizon" class="tab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold transition">4. Horizonte 2–10 Anos</button>
+          <button id="btn-quick-goal" type="button" class="ml-auto shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold bg-red-600/20 text-red-300 border border-red-500/40 hover:bg-red-600/30 transition">
+            + Nova meta
+          </button>
+        </nav>
+
+        <!-- SEÇÃO 1: VISÃO GERAL (2027) -->
+        <section id="tab-overview" class="tab-panel space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 3 Camadas -->
+            <div class="lg:col-span-1 rounded-2xl bg-[#0b0b0e] border border-red-950/70 p-5 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold text-white">Sistema em 3 Camadas</h2>
+                <span class="text-xs text-red-400 font-medium">Regra de ouro</span>
+              </div>
+              <div class="space-y-3 text-sm">
+                <div class="rounded-xl p-3.5 bg-red-950/30 border border-red-800/50">
+                  <p class="font-semibold text-red-300">1. Base (Caixa &amp; Teto)</p>
+                  <p class="text-xs text-zinc-300 mt-1">Automação/planilhas, MEI sem bola de neve, reserva e moradia sustentável.</p>
+                </div>
+                <div class="rounded-xl p-3.5 bg-zinc-950 border border-red-900/40">
+                  <p class="font-semibold text-red-400">2. Tração (Identidade &amp; Renda)</p>
+                  <p class="text-xs text-zinc-300 mt-1">Lacrosse (escolas bilíngues, USP, CBL), revisão editorial e equipe-empresa.</p>
+                </div>
+                <div class="rounded-xl p-3.5 bg-zinc-950 border border-zinc-800">
+                  <p class="font-semibold text-zinc-200">3. Alavancas (Médio/Longo Prazo)</p>
+                  <p class="text-xs text-zinc-400 mt-1">Bertioga, mestrado EEFE-USP/inglês, Python avançado, MTB e 110 → 85 kg.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5 Objetivos Globais -->
+            <div class="lg:col-span-2 rounded-2xl bg-[#0b0b0e] border border-red-950/70 p-5 sm:p-6 shadow-sm space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <h2 class="text-lg font-bold text-white">5 Objetivos Globais ("Bom o Suficiente")</h2>
+                  <p class="text-sm text-zinc-400">Ajuste o progresso e o semáforo de status conforme o mês.</p>
+                </div>
+              </div>
+              <div id="objectives-list" class="space-y-4"></div>
+            </div>
+          </div>
+
+          <!-- Módulo de Metas Personalizadas -->
+          <div id="custom-goals-section" class="rounded-2xl bg-[#0b0b0e] border border-red-950/70 p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-lg font-bold text-white">Metas Personalizadas</h2>
+                  <span id="custom-goals-count" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-red-600/20 text-red-300 border border-red-500/30">0</span>
+                </div>
+                <p class="text-sm text-zinc-400">Crie, edite, conclua, filtre por camada/horizonte ou remova metas extras.</p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="goal-filter-layer" class="rounded-xl border border-zinc-800 bg-black px-3 py-2 text-xs font-semibold text-zinc-200 focus:border-red-500 focus:outline-none">
+                  <option value="all">Todas camadas</option>
+                  <option value="Base">Base</option>
+                  <option value="Tração">Tração</option>
+                  <option value="Alavancas">Alavancas</option>
+                </select>
+                <select id="goal-filter-horizon" class="rounded-xl border border-zinc-800 bg-black px-3 py-2 text-xs font-semibold text-zinc-200 focus:border-red-500 focus:outline-none">
+                  <option value="all">Todos horizontes</option>
+                  <option value="2027">2027</option>
+                  <option value="2028">2028</option>
+                  <option value="2029">2029</option>
+                  <option value="2031">2031</option>
+                  <option value="2036">2036</option>
+                </select>
+                <button id="btn-open-goal-modal" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white transition shadow-sm shadow-red-600/30">
+                  + Adicionar meta
+                </button>
+              </div>
+            </div>
+
+            <div id="custom-goals-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+          </div>
+        </section>
+
+        <!-- SEÇÃO 2: TRIMESTRES & REVISÃO MENSAL -->
+        <section id="tab-quarters" class="tab-panel hidden space-y-6">
+          <div class="rounded-2xl bg-[#0b0b0e] border border-red-950/70 p-5 sm:p-6 shadow-sm space-y-4">
+            <h2 class="text-lg font-bold text-white">Metas-Chave por Trimestre (2027)</h2>
+            <div id="quarters-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Cronômetro 30 min -->
+            <div class="rounded-2xl bg-[#0b0b0e] border border-red-950/70 p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-4">
+              <div class="space-y-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-red-400">Ritual Mensal</span>
+                <h3 class="text-lg font-bold text-white">Revisão de 30 Minutos</h3>
+                <p class="text-xs text-zinc-400">
+                  Caixa (7m) • Automação (6m) • Lacrosse (6m) • Bertioga (3m) • Mestrado/Saúde (5m) • Corte (3m).
+                </p>
+              </div>
+              <div class="rounded-2xl bg-black border border-red-950/80 p-5 text-center space-y-3">
+                <div id="timer-display" class="text-4xl font-mono font-bold tracking-wider tabular-nums text-red-400">30:00</div>
+                <div class="flex items-center justify-center gap-2">
+                  <button id="timer-toggle" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white transition">
+                    Iniciar
+                  </button>
+                  <button id="timer-reset" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition">
+                    Resetar
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Checklists -->
+            <div class="lg:col-span-2 rounded-2xl bg-[#0b0b0e] border border-red-950/70 p-5 sm:p-6 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-lg font-bold text-white">Checklists Operacionais</h3>
+                <div class="flex gap-1.5 flex-wrap">
+                  <button data-checklist="pre2027" class="chk-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition">Pré-2027</button>
+                  <button data-checklist="q1" class="chk-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition">Q1 (90 dias)</button>
+                  <button data-checklist="monthly" class="chk-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition">Revisão Mensal</button>
+                </div>
+              </div>
+              <div id="checklist-items" class="space-y-2.5"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SEÇÃO 3: CAIXA & GATILHOS -->
+        <section id="tab-budget" class="tab-panel hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Simulador de Caixa -->
+            <div class="rounded-2xl bg-[#0b0b0e] border border-red-950/70 p-5 sm:p-6 shadow-sm space-y-4">
+              <h2 class="text-lg font-bold text-white">Orçamento-Base Mensal</h2>
+              <p class="text-xs text-zinc-400">Exclui perdão de MEI, venda de Bertioga e bolsas.</p>
+
+              <div class="space-y-1.5">
+                <label for="budget-income" class="block text-xs font-medium text-zinc-400">Renda mensal (R$)</label>
+                <input id="budget-income" type="number" min="0" step="50" class="w-full rounded-xl border border-zinc-800 bg-black px-3.5 py-2 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-red-500" />
+              </div>
+
+              <div id="budget-fields" class="space-y-3"></div>
+
+              <div class="pt-3 border-t border-zinc-800 space-y-1.5 text-sm">
+                <div class="flex justify-between">
+                  <span class="text-zinc-400">Custos estimados</span>
+                  <span id="budget-total" class="font-semibold tabular-nums text-white">R$ 0</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-zinc-400">Margem livre</span>
+                  <span id="budget-margin" class="font-bold tabular-nums">R$ 0</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Gatilhos -->
+            <div class="lg:col-span-2 rounded-2xl bg-[#0b0b0e] border border-red-950/70 p-5 sm:p-6 shadow-sm space-y-4">
+              <div>
+                <h2 class="text-lg font-bold text-white">Gatilhos: Acelerar vs. Pausar</h2>
+                <p class="text-sm text-zinc-400">Alternância objetiva para não comprometer caixa, MEI ou reserva.</p>
+              </div>
+              <div id="triggers-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SEÇÃO 4: HORIZONTE 2–10 ANOS -->
+        <section id="tab-horizon" class="tab-panel hidden space-y-6">
+          <!-- Gráfico SVG Interativo de Projeção de Reserva (1–10 anos) -->
+          <div class="rounded-2xl bg-[#0b0b0e] border border-red-950/70 p-5 sm:p-6 shadow-sm space-y-5">
+            <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+              <div>
+                <h2 class="text-lg font-bold text-white">Projeção de Reserva (1 a 10 Anos)</h2>
+                <p class="text-xs sm:text-sm text-zinc-400">
+                  Comparativo em SVG puro com juros compostos mensais. Passe ou toque nos pontos para ler os valores.
+                </p>
+              </div>
+              <div id="projection-tooltip" class="rounded-xl bg-black px-3.5 py-2 text-xs font-medium text-red-200 border border-red-900/60">
+                Ano 10: carregando leitura...
+              </div>
+            </div>
+
+            <!-- Controles de Simulação -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div class="rounded-xl border border-zinc-800 bg-black p-3 space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="text-zinc-400">Reserva inicial</span>
+                  <span id="proj-initial-val" class="font-semibold tabular-nums text-white">R$ 0</span>
+                </div>
+                <input id="proj-initial" type="range" min="0" max="200000" step="5000" class="radar-slider w-full cursor-pointer" />
+              </div>
+
+              <div class="rounded-xl border border-zinc-800 bg-black p-3 space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="text-zinc-400">Conservador/mês</span>
+                  <span id="proj-cons-val" class="font-semibold tabular-nums text-white">R$ 250</span>
+                </div>
+                <input id="proj-cons" type="range" min="0" max="2000" step="50" class="radar-slider w-full cursor-pointer" />
+              </div>
+
+              <div class="rounded-xl border border-zinc-800 bg-black p-3 space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="text-zinc-400">Moderado/mês</span>
+                  <span id="proj-mod-val" class="font-semibold tabular-nums text-white">R$ 800</span>
+                </div>
+                <input id="proj-mod" type="range" min="0" max="5000" step="100" class="radar-slider w-full cursor-pointer" />
+              </div>
+
+              <div class="rounded-xl border border-zinc-800 bg-black p-3 space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="text-zinc-400">Acelerado/mês</span>
+                  <span id="proj-acel-val" class="font-semibold tabular-nums text-white">R$ 1.800</span>
+                </div>
+                <input id="proj-acel" type="range" min="0" max="10000" step="200" class="radar-slider w-full cursor-pointer" />
+              </div>
+
+              <div class="rounded-xl border border-zinc-800 bg-black p-3 space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="text-zinc-400">Taxa anual</span>
+                  <span id="proj-rate-val" class="font-semibold tabular-nums text-red-400">7,0%</span>
+                </div>
+                <input id="proj-rate" type="range" min="0" max="15" step="0.5" class="radar-slider w-full cursor-pointer" />
+              </div>
+            </div>
+
+            <!-- Legenda -->
+            <div class="flex flex-wrap gap-4 text-xs font-medium text-zinc-300">
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-500"></span>Acelerado</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-300"></span>Moderado</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-zinc-500"></span>Conservador</span>
+            </div>
+
+            <!-- Canvas SVG Responsivo -->
+            <div class="w-full overflow-x-auto rounded-xl border border-zinc-800 bg-black p-2 sm:p-3">
+              <svg id="projection-svg" viewBox="0 0 860 300" class="w-full h-auto min-w-[560px]" role="img" aria-label="Gráfico de projeção de reserva de 1 a 10 anos"></svg>
+            </div>
+
+            <!-- Marcos 1, 2, 3, 5 e 10 anos -->
+            <div id="projection-milestones" class="grid grid-cols-2 sm:grid-cols-5 gap-3"></div>
+          </div>
+
+          <div class="rounded-2xl bg-[#0b0b0e] border border-red-950/70 p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-bold text-white">Desejos Extras (Regra das 3 Perguntas)</h2>
+                <p class="text-sm text-zinc-400">Filtre por horizonte para manter foco em renda e autonomia.</p>
+              </div>
+              <div id="horizon-filters" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div id="horizon-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Modal / Drawer para Adicionar ou Editar Meta Personalizada -->
+      <div id="goal-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="goal-modal-title">
+        <div class="w-full max-w-lg rounded-2xl bg-[#0b0b0e] border border-red-900/70 p-5 sm:p-6 shadow-2xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 id="goal-modal-title" class="text-lg font-bold text-white">Nova meta personalizada</h3>
+            <button id="btn-close-goal-modal" type="button" class="px-2.5 py-1 rounded-lg text-sm text-zinc-400 hover:bg-zinc-900 hover:text-white">✕</button>
+          </div>
+
+          <form id="goal-form" class="space-y-3.5">
+            <input type="hidden" id="goal-id" />
+            <div>
+              <label for="goal-title" class="block text-xs font-semibold uppercase tracking-wide text-zinc-400 mb-1">Título da meta *</label>
+              <input id="goal-title" type="text" required placeholder="Ex.: Fechar 2 contratos recorrentes de automação" class="w-full rounded-xl border border-zinc-800 bg-black px-3.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="goal-layer" class="block text-xs font-semibold uppercase tracking-wide text-zinc-400 mb-1">Camada</label>
+                <select id="goal-layer" class="w-full rounded-xl border border-zinc-800 bg-black px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none">
+                  <option value="Base">Base</option>
+                  <option value="Tração">Tração</option>
+                  <option value="Alavancas">Alavancas</option>
+                </select>
+              </div>
+              <div>
+                <label for="goal-horizon" class="block text-xs font-semibold uppercase tracking-wide text-zinc-400 mb-1">Horizonte</label>
+                <select id="goal-horizon" class="w-full rounded-xl border border-zinc-800 bg-black px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none">
+                  <option value="2027">2027</option>
+                  <option value="2028">2028</option>
+                  <option value="2029">2029</option>
+                  <option value="2031">2031</option>
+                  <option value="2036">2036</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="goal-notes" class="block text-xs font-semibold uppercase tracking-wide text-zinc-400 mb-1">Critério / próxima ação</label>
+              <textarea id="goal-notes" rows="2" placeholder="Ex.: Enviar proposta 50/50 para 10 agências até o fim do mês." class="w-full rounded-xl border border-zinc-800 bg-black px-3.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500"></textarea>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+              <button id="btn-cancel-goal-modal" type="button" class="px-4 py-2 rounded-xl text-sm font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition">Cancelar</button>
+              <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-500 text-white transition">Salvar meta</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal de Sincronização na Nuvem (Celular + Notebook) -->
+      <div id="sync-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+        <div class="w-full max-w-lg rounded-2xl bg-[#0b0b0e] border border-red-900/70 p-5 sm:p-6 shadow-2xl space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 id="sync-modal-title" class="text-lg font-bold text-white">Sincronizar Celular &amp; Notebook</h3>
+              <p id="sync-status-label" class="text-xs text-zinc-400">Modo local ativo (sem nuvem configurada)</p>
+            </div>
+            <button id="btn-close-sync-modal" type="button" class="px-2.5 py-1 rounded-lg text-sm text-zinc-400 hover:bg-zinc-900 hover:text-white">✕</button>
+          </div>
+
+          <div class="space-y-3 text-xs">
+            <div>
+              <label for="sync-slot-id" class="block font-semibold uppercase tracking-wide text-zinc-400 mb-1">Código da sua sala (ex.: radar-alvo-2027)</label>
+              <input id="sync-slot-id" type="text" placeholder="crie-um-codigo-unico" class="w-full rounded-xl border border-zinc-800 bg-black px-3.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </div>
+            <div>
+              <label for="sync-endpoint" class="block font-semibold uppercase tracking-wide text-zinc-400 mb-1">Endpoint JSON (opcional — deixe vazio para usar só o navegador)</label>
+              <input id="sync-endpoint" type="url" placeholder="https://sua-api-ou-worker.exemplo/radar" class="w-full rounded-xl border border-zinc-800 bg-black px-3.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500" />
+              <p class="text-[11px] text-zinc-500 mt-1">
+                Dica: sem backend próprio, use <strong>Exportar/Importar JSON</strong> via Drive/WhatsApp ou conecte um endpoint GET/PUT que aceite <code class="text-zinc-300">{ slot, updatedAt, state }</code>.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800">
+            <div class="flex gap-2">
+              <button id="btn-sync-pull" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border border-zinc-700 transition">
+                Baixar da nuvem
+              </button>
+              <button id="btn-sync-push" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white transition">
+                Enviar agora
+              </button>
+            </div>
+            <button id="btn-sync-save-cfg" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-950 hover:bg-red-950/50 text-red-200 border border-red-800/60 transition">
+              Salvar config
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        const STORAGE_KEY = 'radar_alvo_2027_2036_v1';
+        const SYNC_CFG_KEY = 'radar_alvo_sync_cfg_v1';
+        const LEGACY_KEYS = ['radar_2027_2036_state_v1'];
+// ... existing code ...
+          function loadState() {
+            try {
+              const raw = localStorage.getItem(STORAGE_KEY) || LEGACY_KEYS.map((k) => localStorage.getItem(k)).find(Boolean);
+              if (!raw) return cloneDefault();
+              const parsed = JSON.parse(raw);
+              return {
+                ...cloneDefault(),
+                ...parsed,
+                theme: 'dark',
+                budget: { ...DEFAULT_STATE.budget, ...(parsed.budget || {}) },
+                projection: { ...DEFAULT_STATE.projection, ...(parsed.projection || {}) },
+                goalFilters: { ...DEFAULT_STATE.goalFilters, ...(parsed.goalFilters || {}) },
+                customGoals: Array.isArray(parsed.customGoals) ? parsed.customGoals : cloneDefault().customGoals
+              };
+            } catch (err) {
+              console.error('Erro ao carregar localStorage:', err);
+              return cloneDefault();
+            }
+          }
+// ... existing code ...
+            function applyTheme() {
+              document.documentElement.classList.add('dark');
+              const btn = document.getElementById('btn-theme');
+              if (btn) {
+                btn.textContent = 'Preto/Vermelho';
+              }
+            }
+
+            function renderProjectionChart() {
+              const p = state.projection || DEFAULT_STATE.projection;
+
+              // Sincroniza controles e rótulos numéricos
+              const initialInput = document.getElementById('proj-initial');
+              const consInput = document.getElementById('proj-cons');
+              const modInput = document.getElementById('proj-mod');
+              const acelInput = document.getElementById('proj-acel');
+              const rateInput = document.getElementById('proj-rate');
+
+              if (initialInput) initialInput.value = p.initial;
+              if (consInput) consInput.value = p.cons;
+              if (modInput) modInput.value = p.mod;
+              if (acelInput) acelInput.value = p.acel;
+              if (rateInput) rateInput.value = p.rate;
+
+              const setText = (id, value) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = value;
+              };
+
+              setText('proj-initial-val', formatBRL(p.initial));
+              setText('proj-cons-val', formatBRL(p.cons));
+              setText('proj-mod-val', formatBRL(p.mod));
+              setText('proj-acel-val', formatBRL(p.acel));
+              setText('proj-rate-val', `${Number(p.rate).toFixed(1).replace('.', ',')}%`);
+
+              // Calcula série de 1 a 10 anos e escala máxima segura do eixo Y
+              const series = Array.from({ length: 10 }, (_, idx) => {
+                const year = idx + 1;
+                return {
+                  year,
+                  cons: futureValue(p.initial, p.cons, p.rate, year),
+                  mod: futureValue(p.initial, p.mod, p.rate, year),
+                  acel: futureValue(p.initial, p.acel, p.rate, year)
+                };
+              });
+
+              const rawMax = Math.max(...series.map((d) => Math.max(d.cons, d.mod, d.acel)), 0);
+              const maxVal = rawMax > 0 ? rawMax * 1.08 : 1000;
+
+              const svg = document.getElementById('projection-svg');
+              if (!svg) return;
+
+              const W = 860;
+              const H = 300;
+              const pad = { top: 20, right: 24, bottom: 42, left: 76 };
+              const plotW = W - pad.left - pad.right;
+              const plotH = H - pad.top - pad.bottom;
+
+              const xPos = (y) => pad.left + ((y - 1) / 9) * plotW;
+              const yPos = (v) => pad.top + plotH - (v / maxVal) * plotH;
+
+              const makePath = (key) =>
+                series.map((d, i) => `${i === 0 ? 'M' : 'L'} ${xPos(d.year).toFixed(1)} ${yPos(d[key]).toFixed(1)}`).join(' ');
+
+              const gridLines = [0, 0.25, 0.5, 0.75, 1]
+                .map((ratio) => {
+                  const val = maxVal * ratio;
+                  const y = yPos(val);
+                  return `
+                    <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#f4f4f5" stroke-opacity="0.12" stroke-dasharray="4 4" />
+                    <text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#a1a1aa">${formatBRL(val)}</text>
+                  `;
+                })
+                .join('');
+
+              const xLabels = series
+                .map(
+                  (d) => `
+                  <text x="${xPos(d.year).toFixed(1)}" y="${H - 14}" text-anchor="middle" font-size="11" font-weight="${d.year === p.selectedYear ? '700' : '500'}" fill="${d.year === p.selectedYear ? '#ef4444' : '#a1a1aa'}">A${d.year}</text>
+                `
+                )
+                .join('');
+
+              const points = series
+                .map((d) => {
+                  const cx = xPos(d.year);
+                  const active = d.year === p.selectedYear;
+                  return `
+                    <g class="cursor-pointer" data-proj-year="${d.year}">
+                      <line x1="${cx}" y1="${pad.top}" x2="${cx}" y2="${pad.top + plotH}" stroke="#ef4444" stroke-opacity="${active ? '0.45' : '0'}" stroke-width="1.5" />
+                      <circle cx="${cx}" cy="${yPos(d.acel).toFixed(1)}" r="${active ? 6 : 4}" fill="#ef4444" />
+                      <circle cx="${cx}" cy="${yPos(d.mod).toFixed(1)}" r="${active ? 5.5 : 3.5}" fill="#fda4af" />
+                      <circle cx="${cx}" cy="${yPos(d.cons).toFixed(1)}" r="${active ? 5 : 3}" fill="#71717a" />
+                      <rect x="${cx - 28}" y="${pad.top}" width="56" height="${plotH + 28}" fill="transparent" />
+                    </g>
+                  `;
+                })
+                .join('');
+
+              svg.innerHTML = `
+                ${gridLines}
+                <path d="${makePath('acel')}" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" />
+                <path d="${makePath('mod')}" fill="none" stroke="#fda4af" stroke-width="2.5" stroke-linecap="round" />
+                <path d="${makePath('cons')}" fill="none" stroke="#71717a" stroke-width="2.5" stroke-linecap="round" />
+                ${xLabels}
+                ${points}
+              `;
+
+              const selected = series.find((d) => d.year === p.selectedYear) || series[series.length - 1];
+              const tooltip = document.getElementById('projection-tooltip');
+              if (tooltip && selected) {
+                tooltip.textContent = `Ano ${selected.year}: Acel. ${formatBRL(selected.acel)} • Mod. ${formatBRL(selected.mod)} • Cons. ${formatBRL(selected.cons)}`;
+              }
+
+              svg.querySelectorAll('[data-proj-year]').forEach((node) => {
+                const yr = Number(node.dataset.projYear);
+                node.addEventListener('mouseenter', () => {
+                  state.projection.selectedYear = yr;
+                  renderProjectionChart();
+                });
+                node.addEventListener('click', () => {
+                  state.projection.selectedYear = yr;
+                  saveState();
+                  renderProjectionChart();
+                });
+              });
+
+              const milestones = [1, 2, 3, 5, 10];
+              const milestonesEl = document.getElementById('projection-milestones');
+              if (milestonesEl) {
+                milestonesEl.innerHTML = milestones
+                  .map((y) => {
+                    const d = series.find((item) => item.year === y);
+                    const isSel = y === p.selectedYear;
+                    return `
+                      <button type="button" data-milestone-year="${y}" class="text-left rounded-xl border p-3 transition ${
+                        isSel
+                          ? 'border-red-500 bg-red-600/15'
+                          : 'border-zinc-800 bg-black hover:border-red-800/70'
+                      }">
+                        <p class="text-xs font-bold text-red-400">Ano ${y}</p>
+                        <p class="text-sm font-bold mt-0.5 tabular-nums text-white">${formatBRL(d.mod)}</p>
+                        <p class="text-[11px] text-zinc-400 tabular-nums">Acel: ${formatBRL(d.acel)}</p>
+                      </button>
+                    `;
+                  })
+                  .join('');
+
+                milestonesEl.querySelectorAll('[data-milestone-year]').forEach((btn) => {
+                  btn.addEventListener('click', () => {
+                    state.projection.selectedYear = Number(btn.dataset.milestoneYear);
+                    saveState();
+                    renderProjectionChart();
+                  });
+                });
+              }
+            }
+
+            function renderQuarters() {
+              document.getElementById('quarters-grid').innerHTML = state.quarters
+                .map(
+                  (q) => `
+                  <div class="rounded-xl border border-zinc-800 bg-black p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-bold text-red-400 uppercase">${q.q}</span>
+                      <span class="text-xs font-semibold text-zinc-300">${q.focus}</span>
+                    </div>
+                    <p class="text-sm text-zinc-100">${q.goal}</p>
+                    <p class="text-xs text-zinc-500">Manutenção: ${q.maintenance}</p>
+                  </div>
+                `
+                )
+                .join('');
+            }
+
+            function renderChecklists() {
+              document.querySelectorAll('.chk-tab').forEach((btn) => {
+                const active = btn.dataset.checklist === state.activeChecklist;
+                btn.className = `chk-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  active
+                    ? 'bg-red-600 text-white'
+                    : 'bg-black text-zinc-400 border border-zinc-800 hover:border-red-800/70 hover:text-white'
+                }`;
+              });
+
+              const items = state.checklists[state.activeChecklist] || [];
+              const list = document.getElementById('checklist-items');
+              list.innerHTML = items
+                .map(
+                  (item) => `
+                  <label class="flex items-start gap-3 rounded-xl border border-zinc-800 bg-black p-3.5 cursor-pointer hover:border-red-800/70 transition">
+                    <input type="checkbox" data-chk-id="${item.id}" ${item.checked ? 'checked' : ''} class="mt-0.5 h-4 w-4 rounded accent-red-600 cursor-pointer" />
+                    <span class="text-sm ${item.checked ? 'line-through text-zinc-500' : 'text-zinc-200'}">${item.label}</span>
+                  </label>
+                `
+                )
+                .join('');
+
+              list.querySelectorAll('[data-chk-id]').forEach((cb) => {
+                cb.addEventListener('change', (e) => {
+                  const target = items.find((i) => i.id === e.target.dataset.chkId);
+                  if (target) {
+                    target.checked = e.target.checked;
+                    saveState();
+                    renderChecklists();
+                    renderKPIs();
+                  }
+                });
+              });
+            }
+
+            function renderBudget() {
+              const incomeInput = document.getElementById('budget-income');
+              incomeInput.value = state.budget.income;
+
+              const labels = {
+                mei: 'DAS MEI / regularização',
+                celular: 'Celular / internet',
+                bike: 'Manutenção bike',
+                academia: 'Academia / reserva',
+                provas_docs: 'Inglês / provas / desloc.'
+              };
+
+              const fieldsContainer = document.getElementById('budget-fields');
+              fieldsContainer.innerHTML = Object.entries(state.budget.costs)
+                .map(
+                  ([key, val]) => `
+                  <div class="space-y-1">
+                    <div class="flex justify-between text-xs">
+                      <span class="text-zinc-400">${labels[key] || key}</span>
+                      <span class="font-semibold tabular-nums text-white">${formatBRL(val)}</span>
+                    </div>
+                    <input type="range" min="0" max="600" step="10" value="${val}" data-cost-key="${key}" class="radar-slider w-full cursor-pointer" />
+                  </div>
+                `
+                )
+                .join('');
+
+              fieldsContainer.querySelectorAll('[data-cost-key]').forEach((inp) => {
+                inp.addEventListener('input', (e) => {
+                  state.budget.costs[e.target.dataset.costKey] = Number(e.target.value);
+                  saveState();
+                  renderBudget();
+                  renderKPIs();
+                });
+              });
+
+              const total = Object.values(state.budget.costs).reduce((a, b) => a + Number(b || 0), 0);
+              const margin = Number(state.budget.income || 0) - total;
+              document.getElementById('budget-total').textContent = formatBRL(total);
+              const marginEl = document.getElementById('budget-margin');
+              marginEl.textContent = formatBRL(margin);
+              marginEl.className = `font-bold tabular-nums ${margin >= 0 ? 'text-red-300' : 'text-red-500'}`;
+            }
+
+            function renderTriggers() {
+              document.getElementById('triggers-list').innerHTML = state.triggers
+                .map(
+                  (t) => `
+                  <div class="rounded-xl border border-zinc-800 bg-black p-4 space-y-2.5">
+                    <h3 class="font-bold text-sm text-white">${t.area}</h3>
+                    <div class="rounded-lg bg-red-950/35 border border-red-800/50 p-2.5 text-xs">
+                      <span class="font-bold text-red-300">ACELERAR:</span> <span class="text-zinc-200">${t.accelerate}</span>
+                    </div>
+                    <div class="rounded-lg bg-zinc-950 border border-zinc-800 p-2.5 text-xs">
+                      <span class="font-bold text-zinc-400">PAUSAR:</span> <span class="text-zinc-400">${t.pause}</span>
+                    </div>
+                  </div>
+                `
+                )
+                .join('');
+            }
+
+            function setupDataControls() {
+              const loadSyncCfg = () => {
+                try {
+                  return JSON.parse(localStorage.getItem(SYNC_CFG_KEY) || '{}');
+                } catch {
+                  return {};
+                }
+              };
+
+              const saveSyncCfg = (cfg) => {
+                localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(cfg));
+              };
+
+              const syncModal = document.getElementById('sync-modal');
+              const syncSlotInput = document.getElementById('sync-slot-id');
+              const syncEndpointInput = document.getElementById('sync-endpoint');
+              const syncStatusLabel = document.getElementById('sync-status-label');
+
+              const updateSyncStatus = () => {
+                const cfg = loadSyncCfg();
+                if (syncStatusLabel) {
+                  syncStatusLabel.textContent = cfg.endpoint && cfg.slot
+                    ? `Conectado à sala "${cfg.slot}"`
+                    : 'Modo local ativo — use JSON ou informe um endpoint';
+                }
+              };
+
+              const openSyncModal = () => {
+                const cfg = loadSyncCfg();
+                if (syncSlotInput) syncSlotInput.value = cfg.slot || '';
+                if (syncEndpointInput) syncEndpointInput.value = cfg.endpoint || '';
+                updateSyncStatus();
+                syncModal?.classList.remove('hidden');
+                syncModal?.classList.add('flex');
+              };
+
+              const closeSyncModal = () => {
+                syncModal?.classList.add('hidden');
+                syncModal?.classList.remove('flex');
+              };
+
+              document.getElementById('btn-sync-modal')?.addEventListener('click', openSyncModal);
+              document.getElementById('btn-close-sync-modal')?.addEventListener('click', closeSyncModal);
+              syncModal?.addEventListener('click', (e) => {
+                if (e.target === syncModal) closeSyncModal();
+              });
+
+              document.getElementById('btn-sync-save-cfg')?.addEventListener('click', () => {
+                const slot = (syncSlotInput?.value || '').trim();
+                const endpoint = (syncEndpointInput?.value || '').trim();
+                saveSyncCfg({ slot, endpoint });
+                updateSyncStatus();
+                showToast('Configuração de sincronização salva neste aparelho.', 'info');
+              });
+
+              document.getElementById('btn-sync-push')?.addEventListener('click', async () => {
+                const cfg = loadSyncCfg();
+                if (!cfg.endpoint || !cfg.slot) {
+                  showToast('Preencha o código da sala e o endpoint ou use Exportar JSON.', 'error');
+                  return;
+                }
+                try {
+                  const res = await fetch(`${cfg.endpoint.replace(/\/$/, '')}/${encodeURIComponent(cfg.slot)}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ slot: cfg.slot, updatedAt: new Date().toISOString(), state })
+                  });
+                  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                  showToast('Progresso enviado para a nuvem.', 'info');
+                } catch (err) {
+                  console.error('Erro ao enviar sync:', err);
+                  showToast('Falha ao enviar. Use Exportar JSON como backup.', 'error');
+                }
+              });
+
+              document.getElementById('btn-sync-pull')?.addEventListener('click', async () => {
+                const cfg = loadSyncCfg();
+                if (!cfg.endpoint || !cfg.slot) {
+                  showToast('Preencha o código da sala e o endpoint ou use Importar JSON.', 'error');
+                  return;
+                }
+                try {
+                  const res = await fetch(`${cfg.endpoint.replace(/\/$/, '')}/${encodeURIComponent(cfg.slot)}`);
+                  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                  const payload = await res.json();
+                  const remoteState = payload?.state || payload;
+                  if (!remoteState || typeof remoteState !== 'object') throw new Error('Payload inválido');
+                  state = { ...cloneDefault(), ...remoteState, theme: 'dark' };
+                  saveState();
+                  renderAll();
+                  closeSyncModal();
+                  showToast('Dados sincronizados da nuvem.', 'info');
+                } catch (err) {
+                  console.error('Erro ao baixar sync:', err);
+                  showToast('Falha ao baixar. Verifique o endpoint ou importe o JSON.', 'error');
+                }
+              });
+
+              document.getElementById('btn-theme').addEventListener('click', () => {
+                state.theme = 'dark';
+                saveState();
+                applyTheme();
+                showToast('Radar ALVO em tema preto com detalhes vermelhos.', 'info');
+              });
+// ... existing code ...
+              document.getElementById('btn-reset').addEventListener('click', () => {
+                state = cloneDefault();
+                saveState();
+                applyTheme();
+                renderAll();
+                showToast('Dados restaurados para o padrão do Radar ALVO.', 'info');
+              });
+            }
+
+            // Inicialização segura dentro de try/catch
+            try {
+              applyTheme();
+              renderAll();
+              setupDataControls();
+              updateTimerDisplay();
+            } catch (err) {
+              console.error('Falha na inicialização do Radar ALVO:', err);
+              showToast('Erro ao iniciar o painel. Tente resetar o padrão.', 'error');
+            }
+          })();
+    </script>
+  </body>
+</html>
